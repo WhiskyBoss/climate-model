@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>氣候模型玩具 · 0 維能量平衡模型</title>
+<meta name="description" content="用滑桿調整 CO₂、反照率、太陽常數與溫室回饋，探索簡化氣候模型的平衡溫度、冰反照率回饋與雪球地球門檻。教學模型，非 IPCC 預測。">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#07151c;--panel:#0d2430;--panel2:#12303f;--line:#1f4a5c;--text:#e8f4f6;--muted:#9fc3cc;--amber:#ffb454;--teal:#3fd0c9;--red:#ff7a66;--ice:#aee6ff}
+body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:radial-gradient(1100px 520px at 80% -10%,#17506b 0%,var(--bg) 55%);color:var(--text);line-height:1.55}
+header{padding:2rem 1rem 1rem;max-width:1080px;margin:auto}
+h1{margin:.1em 0;font-size:clamp(1.7rem,5vw,2.6rem);letter-spacing:.02em}
+.sub{color:var(--muted);max-width:46em}
+.badge{display:inline-block;padding:.15em .7em;border:1px solid var(--amber);color:var(--amber);border-radius:999px;font-size:.82rem}
+main{max-width:1080px;margin:auto;padding:0 1rem 2rem;display:grid;gap:1rem}
+.grid{display:grid;grid-template-columns:1fr;gap:1rem}
+@media(min-width:860px){.grid{grid-template-columns:380px 1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:1rem 1.1rem;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.card h2{margin:.1em 0 .6em;font-size:1.1rem}
+.ctl{margin:.9rem 0}
+.ctl label{display:flex;justify-content:space-between;gap:.5rem;font-size:.95rem}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--amber);font-weight:700;white-space:nowrap}
+.ctl small{color:var(--muted);display:block}
+input[type=range]{width:100%;accent-color:var(--amber);height:2rem}
+.switch{display:flex;align-items:center;gap:.6rem;cursor:pointer}
+.switch input{width:1.3rem;height:1.3rem;accent-color:var(--teal)}
+.presets{display:flex;flex-wrap:wrap;gap:.5rem}
+button{background:#173d4f;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:.5em 1em;cursor:pointer;font-size:.95rem}
+button:hover,button:focus-visible{border-color:var(--teal);outline:none}
+button.active{background:var(--amber);color:#231300;border-color:var(--amber);font-weight:700}
+.bigtemp{text-align:center;padding:.4rem 0}
+.bigtemp .k{font-size:clamp(2.6rem,9vw,4.2rem);font-weight:800;font-variant-numeric:tabular-nums;line-height:1}
+.bigtemp .c{color:var(--muted);font-size:1.05rem}
+#statusBadge{display:inline-block;margin-top:.5rem;padding:.2em .9em;border-radius:999px;background:#173d4f;border:1px solid var(--line);font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem;margin-top:.8rem}
+.stat{background:rgba(0,0,0,.22);border:1px solid var(--line);border-radius:12px;padding:.6rem .7rem}
+.stat .v{font-size:1.25rem;font-weight:750;font-variant-numeric:tabular-nums}
+.stat .l{color:var(--muted);font-size:.82rem}
+canvas{width:100%;height:auto;display:block;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:12px}
+.eq{font-family:ui-monospace,Menlo,monospace;background:rgba(0,0,0,.3);border-radius:10px;padding:.7rem .9rem;overflow-x:auto;white-space:nowrap;font-size:.92rem}
+details summary{cursor:pointer;font-weight:700}
+footer{max-width:1080px;margin:auto;padding:0 1rem 2.5rem;color:var(--muted);font-size:.88rem}
+a{color:var(--teal)}
+</style>
+</head>
+<body>
+<header>
+<span class="badge">教學玩具 · 簡化模型</span>
+<h1>🌡️ 氣候模型玩具</h1>
+<p class="sub">0 維能量平衡模型（0-D Energy Balance Model）：把整個地球濃縮成一個溫度。當「吸收的太陽輻射」等於「輻射回太空的紅外線」，溫度就停在平衡點。拉動滑桿，看看 CO₂、反照率、太陽亮度與回饋如何推動這個平衡——甚至把它推入「雪球地球」。</p>
+</header>
+<main>
+<div class="presets" id="presets" role="group" aria-label="情境預設"></div>
+
+<div class="grid">
+<section class="card" aria-label="模型參數">
+<h2>🎛️ 模型參數</h2>
+<div class="ctl">
+<label for="co2Range">大氣 CO₂ 濃度 <output id="co2Out"></output></label>
+<input type="range" id="co2Range" min="2" max="4.7" step="0.005">
+<small>對數刻度。工業革命前 ≈280 ppm、今日 ≈420 ppm。CO₂ 越多，大氣越不透明，紅外線越難逃逸。</small>
+</div>
+<div class="ctl">
+<label for="albedoRange">行星反照率（反射比例） <output id="albedoOut"></output></label>
+<input type="range" id="albedoRange" min="0.05" max="0.8" step="0.01">
+<small>今日地球 ≈0.30。雲、冰雪、沙漠都會提高反照率，把陽光反射回太空。</small>
+</div>
+<div class="ctl">
+<label for="solarRange">太陽常數 <output id="solarOut"></output></label>
+<input type="range" id="solarRange" min="50" max="130" step="0.5">
+<small>今日 = 1361 W/m²（100%）。年輕的太陽曾經暗約 30%（「黯淡太陽悖論」）。</small>
+</div>
+<div class="ctl">
+<label for="feedbackRange">溫室回饋強度 <output id="feedbackOut"></output></label>
+<input type="range" id="feedbackRange" min="0.3" max="2.5" step="0.05">
+<small>水蒸氣、雲等回饋放大（或抑制）CO₂ 的直接效應。1.0 ≈ 每倍增 CO₂ 升溫約 2.8 K。</small>
+</div>
+<div class="ctl">
+<label class="switch"><input type="checkbox" id="iceToggle" checked> 冰—反照率回饋（雪球地球開關）</label>
+<small>溫度跌破約 268 K 時冰蓋擴張、反照率飆升、更冷……正回饋失控。試著把太陽調暗到 85% 以下。</small>
+</div>
+<div class="ctl">
+<label for="yearsRange">演化模擬年數 <output id="yearsOut"></output></label>
+<input type="range" id="yearsRange" min="20" max="300" step="10">
+<small>從工業革命前溫度（約 286 K）出發，海洋熱慣性讓溫度緩慢追趕平衡點。</small>
+</div>
+</section>
+
+<section class="card" aria-label="平衡溫度結果">
+<h2>⚖️ 平衡溫度</h2>
+<div class="bigtemp">
+<div class="k" id="tempK">—</div>
+<div class="c" id="tempC">—</div>
+<span id="statusBadge">—</span>
+</div>
+<div class="stats">
+<div class="stat"><div class="v" id="statTeff">—</div><div class="l">有效輻射溫度 Teff（無溫室效應時）</div></div>
+<div class="stat"><div class="v" id="statAbsorbed">—</div><div class="l">吸收太陽輻射 (W/m²)</div></div>
+<div class="stat"><div class="v" id="statEps">—</div><div class="l">有效發射率 ε（越小溫室效應越強）</div></div>
+<div class="stat"><div class="v" id="statForcing">—</div><div class="l">相對 280 ppm 的輻射強迫 (W/m²)</div></div>
+<div class="stat"><div class="v" id="statSensitivity">—</div><div class="l">氣候敏感度：CO₂ 倍增升溫 (K)</div></div>
+<div class="stat"><div class="v" id="statAlbedoEff">—</div><div class="l">含冰回饋的有效反照率</div></div>
+</div>
+<p class="eq">S·(1−α)/4 &nbsp;=&nbsp; ε(CO₂)·σ·T⁴</p>
+<p style="color:var(--muted);font-size:.92rem">左邊是地球平均吸收的陽光（除以 4 是因為球面攤平），右邊是灰色大氣模型輻射回太空的紅外線。σ = 5.67×10⁻⁸ W/m²K⁴（Stefan–Boltzmann 常數）。今日參數下 Teff ≈ 255 K，但地表約 288 K——差的 33 K 就是溫室效應。</p>
+</section>
+</div>
+
+<section class="card" aria-label="溫度演化圖">
+<h2>📈 溫度隨時間演化</h2>
+<canvas id="chart" width="960" height="420" aria-label="溫度對年份折線圖"></canvas>
+<p style="color:var(--muted);font-size:.92rem" id="chartNote"></p>
+</section>
+
+<section class="card">
+<details>
+<summary>🧪 這個模型簡化了什麼？（誠實標示）</summary>
+<ul>
+<li><b>只有一個溫度</b>：沒有緯度、季節、海洋環流、大氣層結構。真實氣候模型是三維的。</li>
+<li><b>灰色大氣近似</b>：用單一有效發射率 ε 代表所有溫室氣體與雲；ε 隨 CO₂ 對數下降，係數經校準使今日平衡溫度 ≈288 K、敏感度 ≈2.8 K/倍增。這是教學校準，不是第一原理推導。</li>
+<li><b>冰回饋是開關式參數化</b>：268 K 以下反照率平滑飆升。真實雪球地球門檻取決於大陸位置、CO₂ 等許多因素。</li>
+<li><b>「金星化」只是極端溫室示意</b>：真實金星地表 737 K 來自約 92 大氣壓的濃厚 CO₂ 與失控溫室，本模型會大幅低估，數字不可當真。</li>
+<li>熱慣性用單一等效熱容量代表海洋，時間尺度僅供示意。</li>
+</ul>
+</details>
+</section>
+</main>
+<footer>
+<p>⚠️ <b>免責聲明</b>：本頁是簡化的教學玩具模型，<b>不是 IPCC 氣候預測</b>，不能用於任何政策、投資或風險決策。真實氣候評估請參考 IPCC 報告與中央氣象署資料。所有數字皆為近似值。</p>
+</footer>
+
+<script>
+'use strict';
+var SIGMA = 5.67e-8, S0 = 1361, EPS_REF = 0.612, CO2_REF = 420, GAMMA = 0.055;
+var HEAT_CAP = 1.0e9; /* J/m2/K 等效熱容量（含海洋熱慣性，示意） */
+var SEC_YEAR = 365.25 * 24 * 3600;
+
+function clamp(x, lo, hi){ return Math.min(hi, Math.max(lo, x)); }
+function sigmoid(x){ return 1 / (1 + Math.exp(-x)); }
+
+function emissivity(p){
+  /* 灰色大氣：ε 隨 CO2 對數下降，feedback 放大斜率 */
+  var eps = EPS_REF * Math.exp(-GAMMA * p.feedback * Math.log(p.co2 / CO2_REF));
+  return clamp(eps, 0.05, 0.98);
+}
+function effectiveAlbedo(tempK, p){
+  if (!p.iceFeedback) return p.albedo;
+  var boost = 0.35 * sigmoid((268 - tempK) / 3);
+  return clamp(p.albedo + boost, 0, 0.8);
+}
+function absorbedSolar(tempK, p){
+  return S0 * (p.solar / 100) * (1 - effectiveAlbedo(tempK, p)) / 4;
+}
+function outgoing(tempK, p){
+  return emissivity(p) * SIGMA * Math.pow(tempK, 4);
+}
+function effectiveTemp(p){
+  /* 無溫室效應的有效輻射溫度（不含冰回饋） */
+  var q = S0 * (p.solar / 100) * (1 - p.albedo) / 4;
+  return Math.pow(q / SIGMA, 0.25);
+}
+function equilibriumTemp(p){
+  /* 阻尼定點迭代：從 288K 出發，讓冰回饋有機會失控成雪球 */
+  var T = 288, eps = emissivity(p);
+  for (var i = 0; i < 400; i++){
+    var target = Math.pow(absorbedSolar(T, p) / (eps * SIGMA), 0.25);
+    var next = T + 0.5 * (target - T);
+    if (Math.abs(next - T) < 1e-9){ T = next; break; }
+    T = next;
+  }
+  return T;
+}
+function forcing(p){ return 5.35 * Math.log(p.co2 / 280); } /* Myhre et al. 近似 W/m2 */
+function sensitivity(p){
+  /* CO2 倍增升溫（關閉冰回饋避免雪球不連續干擾） */
+  var base = Object.assign({}, p, {iceFeedback:false});
+  var doubled = Object.assign({}, base, {co2: p.co2 * 2});
+  return equilibriumTemp(doubled) - equilibriumTemp(base);
+}
+function simulate(p, years, t0){
+  years = years || 100;
+  var T = (typeof t0 === 'number') ? t0 : 286;
+  var dt = 0.1, points = [{year:0, tempK:T}];
+  var steps = Math.round(years / dt);
+  for (var i = 1; i <= steps; i++){
+    var net = absorbedSolar(T, p) - outgoing(T, p); /* W/m2 */
+    T += net / HEAT_CAP * SEC_YEAR * dt;
+    if (i % 10 === 0) points.push({year: Math.round(i * dt), tempK: T});
+  }
+  return points;
+}
+function statusOf(T){
+  if (T < 255) return '❄️ 雪球地球';
+  if (T < 278) return '🥶 冰冷世界';
+  if (T < 295) return '🌍 宜居帶';
+  if (T < 315) return '🥵 炎熱世界';
+  return '🔥 極端溫室（示意）';
+}
+
+var PRESETS = {
+  preindustrial:{label:'🏭 工業革命前', co2:280, albedo:0.30, solar:100, feedback:1, iceFeedback:true},
+  today:{label:'🌍 今日', co2:420, albedo:0.30, solar:100, feedback:1, iceFeedback:true},
+  double:{label:'📈 2×CO₂', co2:560, albedo:0.30, solar:100, feedback:1, iceFeedback:true},
+  snowball:{label:'❄️ 雪球地球', co2:280, albedo:0.32, solar:80, feedback:1, iceFeedback:true},
+  venus:{label:'🔥 金星化（極端示意）', co2:12000, albedo:0.20, solar:110, feedback:2, iceFeedback:true}
+};
+
+var state = {co2:420, albedo:0.30, solar:100, feedback:1, iceFeedback:true, years:100, preset:'today'};
+var $ = function(id){ return document.getElementById(id); };
+
+function params(){ return {co2:state.co2, albedo:state.albedo, solar:state.solar, feedback:state.feedback, iceFeedback:state.iceFeedback}; }
+
+function fmt(n, d){ return n.toFixed(d); }
+
+function drawChart(points, eqT){
+  var cv = $('chart'); if (!cv) return;
+  if (drawChart.ctx === undefined){
+    try { drawChart.ctx = cv.getContext ? cv.getContext('2d') : null; } catch(e){ drawChart.ctx = null; }
+  }
+  var ctx = drawChart.ctx;
+  if (!ctx) return;
+  var W = cv.width, H = cv.height, padL = 64, padR = 18, padT = 18, padB = 42;
+  ctx.clearRect(0, 0, W, H);
+  var temps = points.map(function(p){ return p.tempK; }).concat([eqT, 273.15]);
+  var tMin = Math.floor((Math.min.apply(null, temps) - 4) / 5) * 5;
+  var tMax = Math.ceil((Math.max.apply(null, temps) + 4) / 5) * 5;
+  if (tMax - tMin < 20){ tMax += 10; tMin -= 10; }
+  var yMax = points[points.length - 1].year || 1;
+  function X(yr){ return padL + (W - padL - padR) * yr / yMax; }
+  function Y(t){ return padT + (H - padT - padB) * (1 - (t - tMin) / (tMax - tMin)); }
+  ctx.strokeStyle = 'rgba(159,195,204,.25)'; ctx.fillStyle = '#9fc3cc';
+  ctx.font = '13px system-ui'; ctx.lineWidth = 1;
+  for (var t = tMin; t <= tMax; t += 10){
+    ctx.beginPath(); ctx.moveTo(padL, Y(t)); ctx.lineTo(W - padR, Y(t)); ctx.stroke();
+    ctx.fillText(t + 'K', 8, Y(t) + 4);
+  }
+  /* 冰點線 */
+  if (273.15 > tMin && 273.15 < tMax){
+    ctx.strokeStyle = 'rgba(174,230,255,.7)'; ctx.setLineDash([6,5]);
+    ctx.beginPath(); ctx.moveTo(padL, Y(273.15)); ctx.lineTo(W - padR, Y(273.15)); ctx.stroke();
+    ctx.setLineDash([]); ctx.fillStyle = '#aee6ff';
+    ctx.fillText('冰點 273K', W - padR - 78, Y(273.15) - 6);
+  }
+  /* 平衡線 */
+  ctx.strokeStyle = 'rgba(255,180,84,.8)'; ctx.setLineDash([3,5]);
+  ctx.beginPath(); ctx.moveTo(padL, Y(eqT)); ctx.lineTo(W - padR, Y(eqT)); ctx.stroke();
+  ctx.setLineDash([]); ctx.fillStyle = '#ffb454';
+  ctx.fillText('平衡 ' + fmt(eqT,1) + 'K', padL + 6, Y(eqT) - 6);
+  /* 曲線 */
+  var grad = ctx.createLinearGradient(0, padT, 0, H - padB);
+  grad.addColorStop(0, '#ff7a66'); grad.addColorStop(0.55, '#ffb454'); grad.addColorStop(1, '#aee6ff');
+  ctx.strokeStyle = grad; ctx.lineWidth = 3; ctx.beginPath();
+  points.forEach(function(p, i){ i ? ctx.lineTo(X(p.year), Y(p.tempK)) : ctx.moveTo(X(p.year), Y(p.tempK)); });
+  ctx.stroke();
+  ctx.fillStyle = '#9fc3cc';
+  ctx.fillText('0 年', padL, H - 14);
+  var lbl = yMax + ' 年';
+  ctx.fillText(lbl, W - padR - ctx.measureText(lbl).width, H - 14);
+}
+
+function render(){
+  var p = params();
+  var eqT = equilibriumTemp(p);
+  $('co2Out').textContent = Math.round(state.co2).toLocaleString('en-US') + ' ppm';
+  $('albedoOut').textContent = fmt(state.albedo, 2);
+  $('solarOut').textContent = fmt(state.solar, 1) + '%';
+  $('feedbackOut').textContent = '×' + fmt(state.feedback, 2);
+  $('yearsOut').textContent = state.years + ' 年';
+  $('tempK').textContent = fmt(eqT, 1) + ' K';
+  $('tempK').style.color = eqT < 260 ? '#aee6ff' : (eqT > 305 ? '#ff7a66' : '#ffb454');
+  $('tempC').textContent = '≈ ' + fmt(eqT - 273.15, 1) + ' °C（全球平均地表溫度，近似）';
+  $('statusBadge').textContent = statusOf(eqT);
+  $('statTeff').textContent = fmt(effectiveTemp(p), 1) + ' K';
+  $('statAbsorbed').textContent = fmt(absorbedSolar(eqT, p), 0);
+  $('statEps').textContent = fmt(emissivity(p), 3);
+  $('statForcing').textContent = (forcing(p) >= 0 ? '+' : '') + fmt(forcing(p), 2);
+  $('statSensitivity').textContent = '+' + fmt(sensitivity(p), 2) + ' K';
+  $('statAlbedoEff').textContent = fmt(effectiveAlbedo(eqT, p), 2);
+  var points = simulate(p, state.years, 286);
+  drawChart(points, eqT);
+  var last = points[points.length - 1];
+  $('chartNote').textContent = '從 286 K 出發，' + state.years + ' 年後約 ' + fmt(last.tempK, 1) +
+    ' K，朝平衡溫度 ' + fmt(eqT, 1) + ' K 靠攏（海洋熱慣性使反應延遲，時間尺度為示意）。' +
+    (eqT < 255 ? '注意曲線的陡降：冰蓋擴張的正回饋失控了。' : '');
+  document.querySelectorAll('#presets button').forEach(function(b){
+    b.classList.toggle('active', b.dataset.preset === state.preset);
+  });
+}
+
+function syncControls(){
+  $('co2Range').value = Math.log10(state.co2);
+  $('albedoRange').value = state.albedo;
+  $('solarRange').value = state.solar;
+  $('feedbackRange').value = state.feedback;
+  $('iceToggle').checked = state.iceFeedback;
+  $('yearsRange').value = state.years;
+}
+function applyPreset(name){
+  var pr = PRESETS[name]; if (!pr) return false;
+  state.co2 = pr.co2; state.albedo = pr.albedo; state.solar = pr.solar;
+  state.feedback = pr.feedback; state.iceFeedback = pr.iceFeedback; state.preset = name;
+  syncControls(); render();
+  return true;
+}
+function manual(){ state.preset = null; }
+
+var presetBox = $('presets');
+Object.keys(PRESETS).forEach(function(name){
+  var b = document.createElement('button');
+  b.type = 'button'; b.textContent = PRESETS[name].label; b.dataset.preset = name;
+  b.addEventListener('click', function(){ applyPreset(name); });
+  presetBox.appendChild(b);
+});
+$('co2Range').addEventListener('input', function(e){ state.co2 = Math.pow(10, parseFloat(e.target.value)); manual(); render(); });
+$('albedoRange').addEventListener('input', function(e){ state.albedo = parseFloat(e.target.value); manual(); render(); });
+$('solarRange').addEventListener('input', function(e){ state.solar = parseFloat(e.target.value); manual(); render(); });
+$('feedbackRange').addEventListener('input', function(e){ state.feedback = parseFloat(e.target.value); manual(); render(); });
+$('iceToggle').addEventListener('change', function(e){ state.iceFeedback = e.target.checked; manual(); render(); });
+$('yearsRange').addEventListener('input', function(e){ state.years = parseInt(e.target.value, 10); render(); });
+
+syncControls(); render();
+
+window.__app = {
+  equilibriumTemp: equilibriumTemp,
+  effectiveTemp: effectiveTemp,
+  emissivity: emissivity,
+  effectiveAlbedo: effectiveAlbedo,
+  absorbedSolar: absorbedSolar,
+  outgoing: outgoing,
+  forcing: forcing,
+  sensitivity: sensitivity,
+  simulate: simulate,
+  statusOf: statusOf,
+  presets: PRESETS,
+  applyPreset: applyPreset,
+  constants: {SIGMA: SIGMA, S0: S0},
+  state: function(){
+    var p = params();
+    return Object.assign({}, state, {equilibriumK: equilibriumTemp(p)});
+  }
+};
+</script>
+</body>
+</html>
